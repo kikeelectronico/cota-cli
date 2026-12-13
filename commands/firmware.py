@@ -25,19 +25,6 @@ def _sha256_file(path: Path) -> str:
     return hash.hexdigest()
 
 
-@app.command("list")
-def list_(context: typer.Context, channel_id: ChannelArg, output: OutputOpt = None):
-    """Lista los firmwares de un canal."""
-    context = state(context)
-    channel_id = check_uuid(channel_id, "channel_id")
-    channel = handle(context.client.get(f"/channels/{seg(channel_id)}")) or {}
-    items = [
-        handle(context.client.get(f"/channels/{seg(channel_id)}/firmwares/{seg(fid)}"))
-        for fid in channel.get("firmwares", [])
-    ]
-    context.show(items, output)
-
-
 @app.command("get")
 def get(context: typer.Context, channel_id: ChannelArg, firmware_id: FwArg, output: OutputOpt = None):
     """Muestra un firmware."""
