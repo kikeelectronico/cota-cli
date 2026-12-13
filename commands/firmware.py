@@ -34,7 +34,7 @@ def get(context: typer.Context, channel_id: ChannelArg, firmware_id: FwArg, outp
     context.show(handle(context.client.get(f"/channels/{seg(channel_id)}/firmwares/{seg(firmware_id)}")), output)
 
 
-@app.command("upload")
+@app.command("create")
 def upload(
     context: typer.Context,
     channel_id: ChannelArg,
