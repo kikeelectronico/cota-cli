@@ -1,0 +1,136 @@
+import hashlib
+import os
+from pathlib import Path
+from typing import Annotated, Optional
+
+import typer
+from rich.console import Console
+from rich.progress import (
+    BarColumn, DownloadColumn, Progress, TextColumn, TimeRemainingColumn, TransferSpeedColumn,
+)
+
+from domain.api import api_error, handle, seg
+from domain.errors import EXIT_INTEGRITY, EXIT_USAGE, CotaError
+from domain.manifest import (
+    bind_key, merge_data, parse_config, parse_sets, require_changes, validate,
+)
+from domain.models import DeviceModel, DevicePatchModel
+from domain.session import state
+from domain.common import configOpt, ManifestOpt, OutputOpt, SetOpt
+
+app = typer.Typer(help="Gestión de dispositivos.", no_args_is_help=True)
+ota_app = typer.Typer(help="Consultas OTA de un dispositivo.", no_args_is_help=True)
+app.add_typer(ota_app, name="ota")
+
+SnArg = Annotated[str, typer.Argument(help="Número de serie del dispositivo.")]
+SnOpt = Annotated[Optional[str], typer.Option("--sn", help="Número de serie.")]
+ChannelOpt = Annotated[Optional[str], typer.Option("--channel", help="Canal del dispositivo.")]
+FirmwareOpt = Annotated[
+    Optional[str],
+    typer.Option(
+        "--firmware", "--firmware-version", "--firmware_version",
+        help="Versión de firmware.",
+    ),
+]
+
+
+@app.command("list")
+def list_(context: typer.Context, output: OutputOpt = None):
+    """Lista los dispositivos."""
+    context = state(context)
+    context.show(handle(context.client.get("/devices")), output)
+
+
+@app.command("get")
+def get(context: typer.Context, sn: SnArg, output: OutputOpt = None):
+    """Muestra un dispositivo."""
+    context = state(context)
+    context.show(handle(context.client.get(f"/devices/{seg(sn)}")), output)
+
+
+@app.command("create")
+def create(
+    context: typer.Context,
+    manifest: ManifestOpt = None,
+    sn: SnOpt = None,
+    channel: ChannelOpt = None,
+    firmware_version: FirmwareOpt = None,
+    config: configOpt = None,
+    set_: SetOpt = None,
+    output: OutputOpt = None,
+):
+    """Crea un dispositivo."""
+    context = state(context)
+    data = merge_data(
+        manifest,
+        {"sn": sn, "channel": channel, "firmware_version": firmware_version,
+         "config": parse_config(config)},
+        parse_sets(set_),
+    )
+    payload = validate(DeviceModel, data, "device create")
+    context.show(handle(context.client.post("/devices", json=payload)), output)
+
+
+@app.command("update")
+def update(
+    context: typer.Context,
+    sn: SnArg,
+    manifest: ManifestOpt = None,
+    channel: ChannelOpt = None,
+    firmware_version: FirmwareOpt = None,
+    config: configOpt = None,
+    set_: SetOpt = None,
+    output: OutputOpt = None,
+):
+    """Reemplaza un dispositivo."""
+    context = state(context)
+    data = merge_data(
+        manifest,
+        {"channel": channel, "firmware_version": firmware_version,
+         "config": parse_config(config)},
+        parse_sets(set_),
+    )
+    bind_key(data, "sn", sn, fill=True)
+    payload = validate(DeviceModel, data, "device update")
+    context.show(handle(context.client.put(f"/devices/{seg(sn)}", json=payload)), output)
+
+
+@app.command("patch")
+def patch(
+    context: typer.Context,
+    sn: SnArg,
+    manifest: ManifestOpt = None,
+    channel: ChannelOpt = None,
+    firmware_version: FirmwareOpt = None,
+    config: configOpt = None,
+    set_: SetOpt = None,
+    output: OutputOpt = None,
+):
+    """Modifica parcialmente un dispositivo."""
+    context = state(context)
+    data = merge_data(
+        manifest,
+        {"channel": channel, "firmware_version": firmware_version,
+         "config": parse_config(config)},
+        parse_sets(set_),
+    )
+    bind_key(data, "sn", sn, fill=False)
+    payload = validate(DevicePatchModel, data, "device patch")
+    require_changes(payload)
+    context.show(handle(context.client.patch(f"/devices/{seg(sn)}", json=payload)), output)
+
+
+# ---------------------------------------------------------------- OTA
+
+@ota_app.command("check")
+def ota_check(context: typer.Context, sn: SnArg, output: OutputOpt = None):
+    """Comprueba si hay una actualización de firmware disponible."""
+    context = state(context)
+    context.show(handle(context.client.get(f"/devices/{seg(sn)}/ota/firmwares")), output)
+
+
+@ota_app.command("config")
+def ota_config(context: typer.Context, sn: SnArg, output: OutputOpt = None):
+    """Muestra la configuración que recibiría el dispositivo."""
+    context = state(context)
+    context.show(handle(context.client.get(f"/devices/{seg(sn)}/ota/config")), output)
