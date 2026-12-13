@@ -122,8 +122,8 @@ def patch(
 
 # ---------------------------------------------------------------- OTA
 
-@ota_app.command("check")
-def ota_check(context: typer.Context, sn: SnArg, output: OutputOpt = None):
+@ota_app.command("firmware")
+def ota_firmware(context: typer.Context, sn: SnArg, output: OutputOpt = None):
     """Comprueba si hay una actualización de firmware disponible."""
     context = state(context)
     context.show(handle(context.client.get(f"/devices/{seg(sn)}/ota/firmwares")), output)
