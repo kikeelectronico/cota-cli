@@ -20,7 +20,7 @@ configOpt = Annotated[
 ]
 SetOpt = Annotated[
     Optional[list[str]],
-    typer.Option("--set", help="Clave de 'config' (admite a.b.c): --set interval=60. Repetible."),
+    typer.Option("--set-config-key", help="Clave de 'config' (admite a.b.c): --set interval=60. Repetible."),
 ]
 OutputOpt = Annotated[
     Optional[OutputFormat],
