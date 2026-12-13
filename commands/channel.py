@@ -95,6 +95,7 @@ def delete(context: typer.Context, channel_id: IdArg, yes: YesOpt = False):
     """Elimina un canal."""
     context = state(context)
     channel_id = check_uuid(channel_id, "channel_id")
-    confirm(f"¿Eliminar el canal {channel_id}?", yes)
+    channel_data = handle(context.client.get(f"/channels/{seg(channel_id)}"))
+    confirm(f"¿Eliminar el canal {channel_data["name"]}?", yes)
     handle(context.client.delete(f"/channels/{seg(channel_id)}"))
     typer.echo(f"Canal {channel_id} eliminado")
