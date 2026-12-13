@@ -20,15 +20,15 @@ class State:
 
     def resolve(self) -> tuple[str, str]:
         """URL y token efectivos: flag > variable de entorno > sesión guardada."""
-        config = config.load()
-        url = config.get("url")
+        config_data = config.load()
+        url = config_data.get("url")
         if not url:
             raise CotaError(
                 "No hay URL de API configurada. Ejecuta 'cota login --url <url>'.", EXIT_AUTH
             )
         url = str(url).rstrip("/")
 
-        username = config.get("username")
+        username = config_data.get("username")
         if not username:
             raise CotaError("No hay sesión iniciada. Ejecuta 'cota login'.", EXIT_AUTH)
         token = auth.get_token(url, username)
@@ -36,7 +36,7 @@ class State:
             raise CotaError(
                 f"No hay token guardado para {username}@{url}. Ejecuta 'cota login'.", EXIT_AUTH
             )
-        exp = config.get("token_expires_at")
+        exp = config_data.get("token_expires_at")
         if exp and config.epoch_seconds(exp) < time.time():
             raise CotaError(
                 f"La sesión caducó el {config.format_ts(exp)}. Ejecuta 'cota login'.", EXIT_AUTH
