@@ -31,7 +31,7 @@ def get(context: typer.Context, channel_id: IdArg, output: OutputOpt = None):
     """Muestra un canal."""
     context = state(context)
     channel_id = check_uuid(channel_id, "channel_id")
-    context.show(handle(channel_id.client.get(f"/channels/{seg(channel_id)}")), output)
+    context.show(handle(context.client.get(f"/channels/{seg(channel_id)}")), output)
 
 
 @app.command("create")
