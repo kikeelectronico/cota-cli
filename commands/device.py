@@ -11,10 +11,8 @@ from rich.progress import (
 
 from domain.api import api_error, handle, seg
 from domain.errors import EXIT_INTEGRITY, EXIT_USAGE, CotaError
-from domain.manifest import (
-    bind_key, merge_data, parse_config, parse_sets, require_changes, validate,
-)
-from domain.models import DeviceModel, DevicePatchModel
+from domain.manifest import merge_data, parse_config, parse_sets, require_changes, validate
+from domain.models import DeviceModel, DevicePatchModel, DeviceUpdateModel
 from domain.session import state
 from domain.common import configOpt, ManifestOpt, OutputOpt, SetOpt
 
@@ -93,8 +91,7 @@ def update(
          "config": parse_config(config)},
         parse_sets(set_),
     )
-    bind_key(data, "sn", sn, fill=True)
-    payload = validate(DeviceModel, data, "device update")
+    payload = validate(DeviceUpdateModel, data, "device update")
     context.show(handle(context.client.put(f"/devices/{seg(sn)}", json=payload)), output)
 
 
@@ -118,7 +115,6 @@ def patch(
          "config": parse_config(config)},
         parse_sets(set_),
     )
-    bind_key(data, "sn", sn, fill=False)
     payload = validate(DevicePatchModel, data, "device patch")
     require_changes(payload)
     context.show(handle(context.client.patch(f"/devices/{seg(sn)}", json=payload)), output)

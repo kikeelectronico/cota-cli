@@ -17,7 +17,7 @@ def _reject_float(v: Any) -> Any:
 
 
 class DeviceModel(BaseModel):
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="forbid")
     name: str
     sn: str
     channel: str
@@ -27,10 +27,19 @@ class DeviceModel(BaseModel):
     _chk = field_validator("firmware_version", mode="before")(_reject_float)
 
 
+class DeviceUpdateModel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str
+    channel: str
+    firmware_version: FirmwareVersion = None
+    config: Optional[dict[str, Any]] = None
+
+    _chk = field_validator("firmware_version", mode="before")(_reject_float)
+
+
 class DevicePatchModel(BaseModel):
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="forbid")
     name: Optional[str] = None
-    sn: Optional[str] = None
     channel: Optional[str] = None
     firmware_version: FirmwareVersion = None
     config: Optional[dict[str, Any]] = None
