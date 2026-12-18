@@ -23,6 +23,7 @@ ota_app = typer.Typer(help="Consultas OTA de un dispositivo.", no_args_is_help=T
 app.add_typer(ota_app, name="ota")
 
 SnArg = Annotated[str, typer.Argument(help="Número de serie del dispositivo.")]
+NameOpt = Annotated[Optional[str], typer.Option("--name", help="Nombre del dispositivo.")]
 SnOpt = Annotated[Optional[str], typer.Option("--sn", help="Número de serie.")]
 ChannelOpt = Annotated[Optional[str], typer.Option("--channel", help="Canal del dispositivo.")]
 FirmwareOpt = Annotated[
@@ -52,6 +53,7 @@ def get(context: typer.Context, sn: SnArg, output: OutputOpt = None):
 def create(
     context: typer.Context,
     manifest: ManifestOpt = None,
+    name: NameOpt = None,
     sn: SnOpt = None,
     channel: ChannelOpt = None,
     firmware_version: FirmwareOpt = None,
@@ -63,7 +65,7 @@ def create(
     context = state(context)
     data = merge_data(
         manifest,
-        {"sn": sn, "channel": channel, "firmware_version": firmware_version,
+        {"name": name, "sn": sn, "channel": channel, "firmware_version": firmware_version,
          "config": parse_config(config)},
         parse_sets(set_),
     )
@@ -76,6 +78,7 @@ def update(
     context: typer.Context,
     sn: SnArg,
     manifest: ManifestOpt = None,
+    name: NameOpt = None,
     channel: ChannelOpt = None,
     firmware_version: FirmwareOpt = None,
     config: configOpt = None,
@@ -86,7 +89,7 @@ def update(
     context = state(context)
     data = merge_data(
         manifest,
-        {"channel": channel, "firmware_version": firmware_version,
+        {"name": name, "channel": channel, "firmware_version": firmware_version,
          "config": parse_config(config)},
         parse_sets(set_),
     )
@@ -100,6 +103,7 @@ def patch(
     context: typer.Context,
     sn: SnArg,
     manifest: ManifestOpt = None,
+    name: NameOpt = None,
     channel: ChannelOpt = None,
     firmware_version: FirmwareOpt = None,
     config: configOpt = None,
@@ -110,7 +114,7 @@ def patch(
     context = state(context)
     data = merge_data(
         manifest,
-        {"channel": channel, "firmware_version": firmware_version,
+        {"name": name, "channel": channel, "firmware_version": firmware_version,
          "config": parse_config(config)},
         parse_sets(set_),
     )

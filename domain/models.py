@@ -18,6 +18,7 @@ def _reject_float(v: Any) -> Any:
 
 class DeviceModel(BaseModel):
     model_config = ConfigDict(extra="allow")
+    name: str
     sn: str
     channel: str
     firmware_version: FirmwareVersion = None
@@ -28,6 +29,7 @@ class DeviceModel(BaseModel):
 
 class DevicePatchModel(BaseModel):
     model_config = ConfigDict(extra="allow")
+    name: Optional[str] = None
     sn: Optional[str] = None
     channel: Optional[str] = None
     firmware_version: FirmwareVersion = None
