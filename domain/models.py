@@ -53,7 +53,8 @@ class ChannelCreateModel(BaseModel):
     description: str
     device_type: str
     config: dict[str, Any]
-    firmware: Optional[str] = None
+    firmware_id: Optional[str] = None
+    firmware_release_code: Optional[str] = None
 
 
 class ChannelUpdateModel(ChannelCreateModel):
@@ -65,7 +66,8 @@ class ChannelPatchModel(BaseModel):
     name: Optional[str] = None
     description: Optional[str] = None
     device_type: Optional[str] = None
-    firmware: Optional[str] = None
+    firmware_id: Optional[str] = None
+    firmware_release_code: Optional[str] = None
     config: Optional[dict[str, Any]] = None
 
 
@@ -87,11 +89,18 @@ class UserPatchModel(BaseModel):
     name: Optional[str] = None
 
 
-class FirmwareUploadModel(BaseModel):
+class FirmwareCreateModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    name: str
     device_type: str
+
+    _chk = field_validator("name", "device_type", mode="before")(_reject_float)
+
+
+class FirmwareReleaseUploadModel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     version_code: str
     checksum_sha256: Optional[str] = None
     bin: Path
 
-    _chk = field_validator("version_code", "device_type", mode="before")(_reject_float)
+    _chk = field_validator("version_code", mode="before")(_reject_float)
