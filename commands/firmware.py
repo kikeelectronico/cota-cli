@@ -1,4 +1,5 @@
 import hashlib
+import re
 from pathlib import Path
 from typing import Annotated, Optional
 
@@ -26,6 +27,14 @@ def _sha256_file(path: Path) -> str:
         for chunk in iter(lambda: file.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _download_filename(response, fallback: str) -> str:
+    content_disposition = response.headers.get("content-disposition", "")
+    match = re.search(r'filename="([^"]+)"|filename=([^;]+)', content_disposition)
+    if not match:
+        return fallback
+    return Path(match.group(1) or match.group(2).strip()).name
 
 
 @app.command("list")
@@ -157,13 +166,13 @@ def release_download(
     """Descarga el binario de una release."""
     context = state(context)
     firmware_id = check_uuid(firmware_id, "firmware_id")
-    path = bin_file or Path(version_code)
     response = context.client.get(
         f"/firmwares/{seg(firmware_id)}/releases/{seg(version_code)}/bin",
         timeout=300.0,
     )
     if not response.is_success:
         handle(response)
+    path = bin_file or Path(_download_filename(response, f"{version_code}.bin"))
     path.write_bytes(response.content)
     typer.echo(f"Release descargada en {path}")
 
