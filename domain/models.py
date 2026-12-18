@@ -40,7 +40,9 @@ class ChannelCreateModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str
     description: str
+    device_type: str
     config: dict[str, Any]
+    firmware: Optional[str] = None
 
 
 class ChannelUpdateModel(ChannelCreateModel):
@@ -51,6 +53,8 @@ class ChannelPatchModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: Optional[str] = None
     description: Optional[str] = None
+    device_type: Optional[str] = None
+    firmware: Optional[str] = None
     config: Optional[dict[str, Any]] = None
 
 

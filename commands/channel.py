@@ -13,10 +13,18 @@ app = typer.Typer(help="Gestión de canales.", no_args_is_help=True)
 IdArg = Annotated[str, typer.Argument(help="UUID del canal.")]
 NameOpt = Annotated[Optional[str], typer.Option("--name", help="Nombre del canal.")]
 DescOpt = Annotated[Optional[str], typer.Option("--description", help="Descripción.")]
+DeviceTypeOpt = Annotated[Optional[str], typer.Option("--device-type", help="Tipo de dispositivo.")]
+FirmwareOpt = Annotated[Optional[str], typer.Option("--firmware", help="UUID del firmware asignado.")]
 
 
-def _flags(name, description, config):
-    return {"name": name, "description": description, "config": parse_config(config)}
+def _flags(name, description, device_type, firmware, config):
+    return {
+        "name": name,
+        "description": description,
+        "device_type": device_type,
+        "firmware": firmware,
+        "config": parse_config(config),
+    }
 
 
 @app.command("list")
@@ -40,14 +48,18 @@ def create(
     manifest: ManifestOpt = None,
     name: NameOpt = None,
     description: DescOpt = None,
+    device_type: DeviceTypeOpt = None,
+    firmware: FirmwareOpt = None,
     config: configOpt = None,
     set_: SetOpt = None,
     output: OutputOpt = None,
 ):
     """Crea un canal."""
     context = state(context)
-    data = merge_data(manifest, _flags(name, description, config), parse_sets(set_))
+    data = merge_data(manifest, _flags(name, description, device_type, firmware, config), parse_sets(set_))
     payload = validate(ChannelCreateModel, data, "channel create")
+    if payload.get("firmware") is not None:
+        payload["firmware"] = check_uuid(payload["firmware"], "firmware")
     context.show(handle(context.client.post("/channels", json=payload)), output)
 
 
@@ -58,6 +70,8 @@ def update(
     manifest: ManifestOpt = None,
     name: NameOpt = None,
     description: DescOpt = None,
+    device_type: DeviceTypeOpt = None,
+    firmware: FirmwareOpt = None,
     config: configOpt = None,
     set_: SetOpt = None,
     output: OutputOpt = None,
@@ -65,8 +79,10 @@ def update(
     """Reemplaza un canal."""
     context = state(context)
     channel_id = check_uuid(channel_id, "channel_id")
-    data = merge_data(manifest, _flags(name, description, config), parse_sets(set_))
+    data = merge_data(manifest, _flags(name, description, device_type, firmware, config), parse_sets(set_))
     payload = validate(ChannelUpdateModel, data, "channel update")
+    if payload.get("firmware") is not None:
+        payload["firmware"] = check_uuid(payload["firmware"], "firmware")
     context.show(handle(context.client.put(f"/channels/{seg(channel_id)}", json=payload)), output)
 
 
@@ -77,6 +93,8 @@ def patch(
     manifest: ManifestOpt = None,
     name: NameOpt = None,
     description: DescOpt = None,
+    device_type: DeviceTypeOpt = None,
+    firmware: FirmwareOpt = None,
     config: configOpt = None,
     set_: SetOpt = None,
     output: OutputOpt = None,
@@ -84,8 +102,10 @@ def patch(
     """Modifica parcialmente un canal."""
     context = state(context)
     channel_id = check_uuid(channel_id, "channel_id")
-    data = merge_data(manifest, _flags(name, description, config), parse_sets(set_))
+    data = merge_data(manifest, _flags(name, description, device_type, firmware, config), parse_sets(set_))
     payload = validate(ChannelPatchModel, data, "channel patch")
+    if payload.get("firmware") is not None:
+        payload["firmware"] = check_uuid(payload["firmware"], "firmware")
     require_changes(payload)
     context.show(handle(context.client.patch(f"/channels/{seg(channel_id)}", json=payload)), output)
 
