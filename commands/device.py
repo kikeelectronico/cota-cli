@@ -31,6 +31,13 @@ FirmwareOpt = Annotated[
         help="Versión de firmware.",
     ),
 ]
+PublicKeyOpt = Annotated[
+    Optional[str],
+    typer.Option(
+        "--public-key",
+        help="Clave pública RSA PEM o @fichero.pem.",
+    ),
+]
 
 
 @app.command("list")
@@ -104,14 +111,22 @@ def patch(
     channel: ChannelOpt = None,
     firmware_version: FirmwareOpt = None,
     config: configOpt = None,
+    public_key: PublicKeyOpt = None,
     set_: SetOpt = None,
     output: OutputOpt = None,
 ):
     """Modifica parcialmente un dispositivo."""
     context = state(context)
+    if public_key is not None and public_key.startswith("@"):
+        try:
+            public_key = Path(public_key[1:]).read_text()
+        except OSError as e:
+            raise CotaError(f"No se pudo leer la clave pública: {e}", EXIT_USAGE)
+
     data = merge_data(
         manifest,
         {"name": name, "channel": channel, "firmware_version": firmware_version,
+         "public_key": public_key,
          "config": parse_config(config)},
         parse_sets(set_),
     )

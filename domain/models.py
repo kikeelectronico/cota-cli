@@ -43,6 +43,7 @@ class DevicePatchModel(BaseModel):
     channel: Optional[str] = None
     firmware_version: FirmwareVersion = None
     config: Optional[dict[str, Any]] = None
+    public_key: Optional[str] = None
 
     _chk = field_validator("firmware_version", mode="before")(_reject_float)
 
