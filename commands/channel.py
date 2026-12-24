@@ -13,7 +13,7 @@ app = typer.Typer(help="Gestión de canales.", no_args_is_help=True)
 
 IdArg = Annotated[
     str,
-    typer.Argument(help="UUID o nombre del canal.", autocompletion=complete_channels),
+    typer.Argument(help="UUID o nombre del canal.", shell_complete=complete_channels),
 ]
 NameOpt = Annotated[Optional[str], typer.Option("--name", help="Nombre del canal.")]
 DescOpt = Annotated[Optional[str], typer.Option("--description", help="Descripción.")]
@@ -23,7 +23,7 @@ FirmwareIdOpt = Annotated[
     typer.Option(
         "--firmware-id", "--firmware",
         help="UUID o nombre del firmware lógico.",
-        autocompletion=complete_firmwares,
+        shell_complete=complete_firmwares,
     ),
 ]
 FirmwareReleaseCodeOpt = Annotated[Optional[str], typer.Option("--firmware-release-code", "--firmware-version-code", help="Código de la release asignada.")]
@@ -51,7 +51,7 @@ def list_(context: typer.Context, output: OutputOpt = None):
 def get(context: typer.Context, channel_id: IdArg, output: OutputOpt = None):
     """Muestra un canal."""
     context = state(context)
-    channel_id = check_uuid(channel_id, "channel_id")
+    channel_id = check_uuid(resolve_channel(context.client, channel_id), "channel_id")
     context.show(handle(context.client.get(f"/channels/{seg(channel_id)}")), output)
 
 

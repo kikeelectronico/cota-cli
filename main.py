@@ -11,6 +11,60 @@ from domain.session import State
 
 __version__ = "0.1.0"
 
+
+def _patch_bash_completion() -> None:
+    """Keep completion values containing spaces as single Bash words."""
+    try:
+        # Typer 0.29 moved the shell classes out of typer._click.shell_completion.
+        from typer._completion_classes import BashComplete
+        source_template = r"""
+%(complete_func)s() {
+    local IFS=$'\n'
+    mapfile -t COMPREPLY < <(
+        env COMP_WORDS="${COMP_WORDS[*]}" \
+            COMP_CWORD=$COMP_CWORD \
+            %(autocomplete_var)s=complete_bash "$1"
+    )
+    return 0
+}
+
+complete -o nosort -F %(complete_func)s %(prog_name)s
+""".strip()
+    except ImportError:
+        try:
+            from typer._click.shell_completion import BashComplete
+        except ImportError:
+            return
+        source_template = r"""
+%(complete_func)s() {
+    local IFS=$'\n'
+    mapfile -t COMPREPLY < <(
+        env COMP_WORDS="${COMP_WORDS[*]}" \
+            COMP_CWORD=$COMP_CWORD \
+            %(complete_var)s=complete "$1"
+    )
+    return 0
+}
+
+%(complete_func)s_setup() {
+    complete -o nosort -F %(complete_func)s %(script_names)s
+}
+
+%(complete_func)s_setup
+""".strip()
+    BashComplete.source_template = source_template
+    try:
+        # `--show-completion` uses this template directly in newer Typer.
+        import typer._completion_shared as completion_shared
+    except ImportError:
+        pass
+    else:
+        completion_shared.COMPLETION_SCRIPT_BASH = source_template
+        completion_shared._completion_scripts["bash"] = source_template
+
+
+_patch_bash_completion()
+
 app = typer.Typer(
     name="Cota CLI",
     help="CLI para interactuar con Cota",

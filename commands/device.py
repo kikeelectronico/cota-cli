@@ -15,13 +15,19 @@ from domain.manifest import merge_data, parse_config, parse_sets, require_change
 from domain.models import DeviceModel, DevicePatchModel, DeviceUpdateModel
 from domain.session import state
 from domain.common import configOpt, ManifestOpt, OutputOpt, SetOpt
-from domain.resources import complete_channels, resolve_channel
+from domain.resources import complete_channels, complete_devices, resolve_channel, resolve_device
 
 app = typer.Typer(help="Gestión de dispositivos.", no_args_is_help=True)
 ota_app = typer.Typer(help="Consultas OTA de un dispositivo.", no_args_is_help=True)
 app.add_typer(ota_app, name="ota")
 
-SnArg = Annotated[str, typer.Argument(help="Número de serie del dispositivo.")]
+SnArg = Annotated[
+    str,
+    typer.Argument(
+        help="Nombre o número de serie del dispositivo.",
+        shell_complete=complete_devices,
+    ),
+]
 NameOpt = Annotated[Optional[str], typer.Option("--name", help="Nombre del dispositivo.")]
 SnOpt = Annotated[Optional[str], typer.Option("--sn", help="Número de serie.")]
 ChannelOpt = Annotated[
@@ -29,7 +35,7 @@ ChannelOpt = Annotated[
     typer.Option(
         "--channel",
         help="UUID o nombre del canal del dispositivo.",
-        autocompletion=complete_channels,
+        shell_complete=complete_channels,
     ),
 ]
 FirmwareOpt = Annotated[
@@ -59,6 +65,7 @@ def list_(context: typer.Context, output: OutputOpt = None):
 def get(context: typer.Context, sn: SnArg, output: OutputOpt = None):
     """Muestra un dispositivo."""
     context = state(context)
+    sn = resolve_device(context.client, sn)
     context.show(handle(context.client.get(f"/devices/{seg(sn)}")), output)
 
 
@@ -102,6 +109,7 @@ def update(
 ):
     """Reemplaza un dispositivo."""
     context = state(context)
+    sn = resolve_device(context.client, sn)
     data = merge_data(
         manifest,
         {"name": name, "channel": channel, "firmware_version": firmware_version,
@@ -129,6 +137,7 @@ def patch(
 ):
     """Modifica parcialmente un dispositivo."""
     context = state(context)
+    sn = resolve_device(context.client, sn)
     if public_key is not None and public_key.startswith("@"):
         try:
             public_key = Path(public_key[1:]).read_text()
@@ -155,6 +164,7 @@ def patch(
 def ota_firmware(context: typer.Context, sn: SnArg, output: OutputOpt = None):
     """Comprueba si hay una actualización de firmware disponible."""
     context = state(context)
+    sn = resolve_device(context.client, sn)
     context.show(handle(context.client.get(f"/devices/{seg(sn)}/ota/firmwares")), output)
 
 
@@ -162,4 +172,5 @@ def ota_firmware(context: typer.Context, sn: SnArg, output: OutputOpt = None):
 def ota_config(context: typer.Context, sn: SnArg, output: OutputOpt = None):
     """Muestra la configuración que recibiría el dispositivo."""
     context = state(context)
+    sn = resolve_device(context.client, sn)
     context.show(handle(context.client.get(f"/devices/{seg(sn)}/ota/config")), output)

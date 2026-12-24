@@ -19,7 +19,7 @@ app.add_typer(release_app, name="release")
 
 FwArg = Annotated[
     str,
-    typer.Argument(help="UUID o nombre del firmware lógico.", autocompletion=complete_firmwares),
+    typer.Argument(help="UUID o nombre del firmware lógico.", shell_complete=complete_firmwares),
 ]
 VersionArg = Annotated[str, typer.Argument(help="Código de versión de la release.")]
 BinArg = Annotated[Optional[Path], typer.Argument(dir_okay=False, help="Ruta del binario.")]
