@@ -44,6 +44,7 @@ echo "Building executable..."
     --specpath "$PYINSTALLER_DIR" \
     --paths "$PROJECT_DIR" \
     --collect-submodules keyring.backends \
+    --collect-submodules shellingham \
     main.py
 
 echo "Building Debian package..."
