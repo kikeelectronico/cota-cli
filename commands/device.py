@@ -15,6 +15,7 @@ from domain.manifest import merge_data, parse_config, parse_sets, require_change
 from domain.models import DeviceModel, DevicePatchModel, DeviceUpdateModel
 from domain.session import state
 from domain.common import configOpt, ManifestOpt, OutputOpt, SetOpt
+from domain.resources import complete_channels, resolve_channel
 
 app = typer.Typer(help="Gestión de dispositivos.", no_args_is_help=True)
 ota_app = typer.Typer(help="Consultas OTA de un dispositivo.", no_args_is_help=True)
@@ -23,7 +24,14 @@ app.add_typer(ota_app, name="ota")
 SnArg = Annotated[str, typer.Argument(help="Número de serie del dispositivo.")]
 NameOpt = Annotated[Optional[str], typer.Option("--name", help="Nombre del dispositivo.")]
 SnOpt = Annotated[Optional[str], typer.Option("--sn", help="Número de serie.")]
-ChannelOpt = Annotated[Optional[str], typer.Option("--channel", help="Canal del dispositivo.")]
+ChannelOpt = Annotated[
+    Optional[str],
+    typer.Option(
+        "--channel",
+        help="UUID o nombre del canal del dispositivo.",
+        autocompletion=complete_channels,
+    ),
+]
 FirmwareOpt = Annotated[
     Optional[str],
     typer.Option(
@@ -74,6 +82,8 @@ def create(
          "config": parse_config(config)},
         parse_sets(set_),
     )
+    if data.get("channel") is not None:
+        data["channel"] = resolve_channel(context.client, data["channel"])
     payload = validate(DeviceModel, data, "device create")
     context.show(handle(context.client.post("/devices", json=payload)), output)
 
@@ -98,6 +108,8 @@ def update(
          "config": parse_config(config)},
         parse_sets(set_),
     )
+    if data.get("channel") is not None:
+        data["channel"] = resolve_channel(context.client, data["channel"])
     payload = validate(DeviceUpdateModel, data, "device update")
     context.show(handle(context.client.put(f"/devices/{seg(sn)}", json=payload)), output)
 
@@ -130,6 +142,8 @@ def patch(
          "config": parse_config(config)},
         parse_sets(set_),
     )
+    if data.get("channel") is not None:
+        data["channel"] = resolve_channel(context.client, data["channel"])
     payload = validate(DevicePatchModel, data, "device patch")
     require_changes(payload)
     context.show(handle(context.client.patch(f"/devices/{seg(sn)}", json=payload)), output)

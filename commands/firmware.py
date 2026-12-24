@@ -11,12 +11,16 @@ from domain.manifest import merge_data, validate
 from domain.models import FirmwareCreateModel, FirmwareReleaseUploadModel
 from domain.session import state
 from domain.common import ManifestOpt, OutputOpt, YesOpt, check_uuid, confirm
+from domain.resources import complete_firmwares, resolve_firmware
 
 app = typer.Typer(help="Gestión de firmwares.", no_args_is_help=True)
 release_app = typer.Typer(help="Gestión de releases.", no_args_is_help=True)
 app.add_typer(release_app, name="release")
 
-FwArg = Annotated[str, typer.Argument(help="UUID del firmware lógico.")]
+FwArg = Annotated[
+    str,
+    typer.Argument(help="UUID o nombre del firmware lógico.", autocompletion=complete_firmwares),
+]
 VersionArg = Annotated[str, typer.Argument(help="Código de versión de la release.")]
 BinArg = Annotated[Optional[Path], typer.Argument(dir_okay=False, help="Ruta del binario.")]
 
@@ -48,7 +52,7 @@ def list_(context: typer.Context, output: OutputOpt = None):
 def get(context: typer.Context, firmware_id: FwArg, output: OutputOpt = None):
     """Muestra un firmware lógico."""
     context = state(context)
-    firmware_id = check_uuid(firmware_id, "firmware_id")
+    firmware_id = check_uuid(resolve_firmware(context.client, firmware_id), "firmware_id")
     context.show(handle(context.client.get(f"/firmwares/{seg(firmware_id)}")), output)
 
 
@@ -74,7 +78,7 @@ def create(
 def delete(context: typer.Context, firmware_id: FwArg, yes: YesOpt = False):
     """Elimina un firmware lógico sin releases."""
     context = state(context)
-    firmware_id = check_uuid(firmware_id, "firmware_id")
+    firmware_id = check_uuid(resolve_firmware(context.client, firmware_id), "firmware_id")
     confirm(f"¿Eliminar el firmware {firmware_id}?", yes)
     handle(context.client.delete(f"/firmwares/{seg(firmware_id)}"))
     typer.echo(f"Firmware {firmware_id} eliminado")
@@ -84,7 +88,7 @@ def delete(context: typer.Context, firmware_id: FwArg, yes: YesOpt = False):
 def release_list(context: typer.Context, firmware_id: FwArg, output: OutputOpt = None):
     """Lista las releases de un firmware."""
     context = state(context)
-    firmware_id = check_uuid(firmware_id, "firmware_id")
+    firmware_id = check_uuid(resolve_firmware(context.client, firmware_id), "firmware_id")
     context.show(handle(context.client.get(f"/firmwares/{seg(firmware_id)}/releases")), output)
 
 
@@ -97,7 +101,7 @@ def release_get(
 ):
     """Muestra una release."""
     context = state(context)
-    firmware_id = check_uuid(firmware_id, "firmware_id")
+    firmware_id = check_uuid(resolve_firmware(context.client, firmware_id), "firmware_id")
     context.show(
         handle(context.client.get(
             f"/firmwares/{seg(firmware_id)}/releases/{seg(version_code)}"
@@ -118,7 +122,7 @@ def release_create(
 ):
     """Publica una release con su binario."""
     context = state(context)
-    firmware_id = check_uuid(firmware_id, "firmware_id")
+    firmware_id = check_uuid(resolve_firmware(context.client, firmware_id), "firmware_id")
     data = merge_data(
         manifest,
         {
@@ -165,7 +169,7 @@ def release_download(
 ):
     """Descarga el binario de una release."""
     context = state(context)
-    firmware_id = check_uuid(firmware_id, "firmware_id")
+    firmware_id = check_uuid(resolve_firmware(context.client, firmware_id), "firmware_id")
     response = context.client.get(
         f"/firmwares/{seg(firmware_id)}/releases/{seg(version_code)}/bin",
         timeout=300.0,
@@ -186,7 +190,7 @@ def release_delete(
 ):
     """Elimina una release no asignada a un canal."""
     context = state(context)
-    firmware_id = check_uuid(firmware_id, "firmware_id")
+    firmware_id = check_uuid(resolve_firmware(context.client, firmware_id), "firmware_id")
     confirm(f"¿Eliminar la release {version_code}?", yes)
     handle(context.client.delete(
         f"/firmwares/{seg(firmware_id)}/releases/{seg(version_code)}"

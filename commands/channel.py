@@ -7,14 +7,25 @@ from domain.manifest import merge_data, parse_config, parse_sets, require_change
 from domain.models import ChannelCreateModel, ChannelPatchModel, ChannelUpdateModel
 from domain.session import state
 from domain.common import configOpt, ManifestOpt, OutputOpt, SetOpt, YesOpt, check_uuid, confirm
+from domain.resources import complete_channels, complete_firmwares, resolve_channel, resolve_firmware
 
 app = typer.Typer(help="Gestión de canales.", no_args_is_help=True)
 
-IdArg = Annotated[str, typer.Argument(help="UUID del canal.")]
+IdArg = Annotated[
+    str,
+    typer.Argument(help="UUID o nombre del canal.", autocompletion=complete_channels),
+]
 NameOpt = Annotated[Optional[str], typer.Option("--name", help="Nombre del canal.")]
 DescOpt = Annotated[Optional[str], typer.Option("--description", help="Descripción.")]
 DeviceTypeOpt = Annotated[Optional[str], typer.Option("--device-type", help="Tipo de dispositivo.")]
-FirmwareIdOpt = Annotated[Optional[str], typer.Option("--firmware-id", "--firmware", help="UUID del firmware lógico.")]
+FirmwareIdOpt = Annotated[
+    Optional[str],
+    typer.Option(
+        "--firmware-id", "--firmware",
+        help="UUID o nombre del firmware lógico.",
+        autocompletion=complete_firmwares,
+    ),
+]
 FirmwareReleaseCodeOpt = Annotated[Optional[str], typer.Option("--firmware-release-code", "--firmware-version-code", help="Código de la release asignada.")]
 
 
@@ -62,7 +73,10 @@ def create(
     data = merge_data(manifest, _flags(name, description, device_type, firmware_id, firmware_release_code, config), parse_sets(set_))
     payload = validate(ChannelCreateModel, data, "channel create")
     if payload.get("firmware_id") is not None:
-        payload["firmware_id"] = check_uuid(payload["firmware_id"], "firmware_id")
+        payload["firmware_id"] = check_uuid(
+            resolve_firmware(context.client, payload["firmware_id"]),
+            "firmware_id",
+        )
     context.show(handle(context.client.post("/channels", json=payload)), output)
 
 
@@ -82,11 +96,14 @@ def update(
 ):
     """Reemplaza un canal."""
     context = state(context)
-    channel_id = check_uuid(channel_id, "channel_id")
+    channel_id = check_uuid(resolve_channel(context.client, channel_id), "channel_id")
     data = merge_data(manifest, _flags(name, description, device_type, firmware_id, firmware_release_code, config), parse_sets(set_))
     payload = validate(ChannelUpdateModel, data, "channel update")
     if payload.get("firmware_id") is not None:
-        payload["firmware_id"] = check_uuid(payload["firmware_id"], "firmware_id")
+        payload["firmware_id"] = check_uuid(
+            resolve_firmware(context.client, payload["firmware_id"]),
+            "firmware_id",
+        )
     context.show(handle(context.client.put(f"/channels/{seg(channel_id)}", json=payload)), output)
 
 
@@ -106,11 +123,14 @@ def patch(
 ):
     """Modifica parcialmente un canal."""
     context = state(context)
-    channel_id = check_uuid(channel_id, "channel_id")
+    channel_id = check_uuid(resolve_channel(context.client, channel_id), "channel_id")
     data = merge_data(manifest, _flags(name, description, device_type, firmware_id, firmware_release_code, config), parse_sets(set_))
     payload = validate(ChannelPatchModel, data, "channel patch")
     if payload.get("firmware_id") is not None:
-        payload["firmware_id"] = check_uuid(payload["firmware_id"], "firmware_id")
+        payload["firmware_id"] = check_uuid(
+            resolve_firmware(context.client, payload["firmware_id"]),
+            "firmware_id",
+        )
     require_changes(payload)
     context.show(handle(context.client.patch(f"/channels/{seg(channel_id)}", json=payload)), output)
 
@@ -119,7 +139,7 @@ def patch(
 def delete(context: typer.Context, channel_id: IdArg, yes: YesOpt = False):
     """Elimina un canal."""
     context = state(context)
-    channel_id = check_uuid(channel_id, "channel_id")
+    channel_id = check_uuid(resolve_channel(context.client, channel_id), "channel_id")
     channel_data = handle(context.client.get(f"/channels/{seg(channel_id)}"))
     confirm(f"¿Eliminar el canal {channel_data["name"]}?", yes)
     handle(context.client.delete(f"/channels/{seg(channel_id)}"))
