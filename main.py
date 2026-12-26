@@ -4,7 +4,7 @@ from typing import Annotated, Optional
 import httpx
 import typer
 
-from commands import channel, device, firmware, user, config
+from commands import channel, device, firmware, user, service_account, config
 from domain.errors import EXIT_NETWORK, CotaError
 from domain.output import OutputFormat
 from domain.session import State
@@ -77,6 +77,7 @@ app.add_typer(device.app, name="device")
 app.add_typer(config.app, name="config")
 app.add_typer(firmware.app, name="firmware")
 app.add_typer(user.app, name="user")
+app.add_typer(service_account.app, name="service-account")
 
 
 def _version(value: bool) -> None:

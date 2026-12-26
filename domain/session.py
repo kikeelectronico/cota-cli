@@ -28,13 +28,13 @@ class State:
             )
         url = str(url).rstrip("/")
 
-        username = config_data.get("username")
-        if not username:
+        identity = config_data.get("username") or config_data.get("client_id")
+        if not identity:
             raise CotaError("No hay sesión iniciada. Ejecuta 'cota login'.", EXIT_AUTH)
-        token = auth.get_token(url, username)
+        token = auth.get_token(url, identity)
         if not token:
             raise CotaError(
-                f"No hay token guardado para {username}@{url}. Ejecuta 'cota login'.", EXIT_AUTH
+                f"No hay token guardado para {identity}@{url}. Ejecuta 'cota login'.", EXIT_AUTH
             )
         exp = config_data.get("token_expires_at")
         if exp and config.epoch_seconds(exp) < time.time():

@@ -90,6 +90,20 @@ class UserPatchModel(BaseModel):
     name: Optional[str] = None
 
 
+class ServiceAccountCreateModel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str
+
+
+class ServiceAccountUpdateModel(ServiceAccountCreateModel):
+    pass
+
+
+class ServiceAccountPatchModel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: Optional[str] = None
+
+
 class FirmwareCreateModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str

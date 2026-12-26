@@ -49,7 +49,6 @@ def delete_token(url: str, username: str) -> None:
 
 
 def request_token(url: str, username: str, password: str) -> dict:
-    """POST /users/auth/token -> UserToken."""
     response = httpx.post(
         f"{url.rstrip('/')}/users/auth/token",
         json={"username": username, "password": password},
@@ -57,4 +56,16 @@ def request_token(url: str, username: str, password: str) -> dict:
     )
     if response.status_code in (401, 403):
         raise CotaError("Usuario o contraseña incorrectos", EXIT_AUTH)
+    return handle(response)
+
+
+def request_service_account_token(url: str, client_id: str, client_secret: str) -> dict:
+    response = httpx.post(
+        f"{url.rstrip('/')}/service-accounts/oauth/token",
+        data={"grant_type": "client_credentials"},
+        auth=(client_id, client_secret),
+        timeout=15.0,
+    )
+    if response.status_code in (401, 403):
+        raise CotaError("Client ID o client secret incorrectos", EXIT_AUTH)
     return handle(response)

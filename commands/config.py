@@ -1,4 +1,5 @@
 import os
+import sys
 import time
 from typing import Annotated, Optional
 
@@ -18,6 +19,10 @@ def login(
     context: typer.Context,
     url: Annotated[Optional[str], typer.Option("--url", help="URL base de la API.")] = None,
     username: Annotated[Optional[str], typer.Option("-u", "--username", help="Usuario.")] = None,
+    client_id: Annotated[Optional[str], typer.Option("--client-id", help="Client ID de una cuenta de servicio.")] = None,
+    client_secret_stdin: Annotated[
+        bool, typer.Option("--client-secret-stdin", help="Leer el client secret de stdin.")
+    ] = False,
 ):
     """Inicia sesión: guarda la URL en config.yaml y el token en el keyring."""
     config_yaml = config.load()
@@ -29,19 +34,56 @@ def login(
     if not url.startswith(("http://", "https://")):
         raise CotaError("La URL debe empezar por http:// o https://", EXIT_USAGE)
 
-    username = username or config_yaml.get("username")
-    if not username:
-        username = typer.prompt("Usuario")
+    if username and client_id:
+        raise CotaError("Usa --username o --client-id, no ambos", EXIT_USAGE)
 
-    password = typer.prompt("Contraseña", hide_input=True, confirmation_prompt=False)
-    token = auth.request_token(url, username, password)
+    if client_id is not None:
+        username = None
+    elif username is not None:
+        client_id = None
+    else:
+        client_id = config_yaml.get("client_id")
+        username = config_yaml.get("username")
+    if client_id and username:
+        raise CotaError("La sesión guardada mezcla usuario y cuenta de servicio; indica una credencial explícita", EXIT_USAGE)
 
-    auth.store_token(url, username, token["access_token"])
-    config_yaml.update({"url": url, "username": username, "token_expires_at": token["expires_at"]})
+    if client_id:
+        if client_secret_stdin:
+            client_secret = sys.stdin.readline().rstrip("\r\n")
+            if not client_secret:
+                raise CotaError("El client secret leído de stdin está vacío", EXIT_USAGE)
+        else:
+            client_secret = typer.prompt("Client secret", hide_input=True, confirmation_prompt=False)
+        token = auth.request_service_account_token(url, client_id, client_secret)
+        identity = client_id
+        expires_at = time.time() + token["expires_in"]
+        config_yaml.update({
+            "url": url,
+            "client_id": client_id,
+            "auth_type": "service_account",
+            "token_expires_at": expires_at,
+        })
+        config_yaml.pop("username", None)
+    else:
+        if not username:
+            username = typer.prompt("Usuario")
+        password = typer.prompt("Contraseña", hide_input=True, confirmation_prompt=False)
+        token = auth.request_token(url, username, password)
+        identity = username
+        expires_at = token["expires_at"]
+        config_yaml.update({
+            "url": url,
+            "username": username,
+            "auth_type": "user",
+            "token_expires_at": expires_at,
+        })
+        config_yaml.pop("client_id", None)
+
+    auth.store_token(url, identity, token["access_token"])
     config.save(config_yaml)
     typer.echo(
-        f"Sesión iniciada como {username} en {url} "
-        f"(caduca {config.format_ts(token['expires_at'])})"
+        f"Sesión iniciada como {identity} en {url} "
+        f"(caduca {config.format_ts(expires_at)})"
     )
 
 
@@ -51,11 +93,12 @@ def logout(context: typer.Context):
     config_yaml = config.load()
 
     url = config_yaml.get("url")
-    username = config_yaml.get("username")
-    if url and username:
-        auth.delete_token(url, username)
+    identity = config_yaml.get("username") or config_yaml.get("client_id")
+    if url and identity:
+        auth.delete_token(url, identity)
     
     config_yaml.pop("token_expires_at", None)
+    config_yaml.pop("auth_type", None)
     config.save(config_yaml)
     typer.echo("Sesión cerrada")
 
@@ -71,7 +114,8 @@ def whoami(
 
     url = config_yaml.get("url")
     username = config_yaml.get("username")
-    info: dict = {"url": url, "username": username}
+    client_id = config_yaml.get("client_id")
+    info: dict = {"url": url, "username": username, "client_id": client_id}
     exp = config_yaml.get("token_expires_at")
     if exp:
         info["token_expires_at"] = config.format_ts(exp)
