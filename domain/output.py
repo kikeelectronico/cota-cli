@@ -1,5 +1,6 @@
 """Salida en tabla (Rich), JSON o YAML."""
 import json
+from datetime import datetime, timezone
 from enum import Enum
 from typing import Any
 
@@ -16,9 +17,16 @@ class OutputFormat(str, Enum):
     yaml = "yaml"
 
 
-def _cell(value: Any) -> Text:
+def _cell(value: Any, key: str | None = None) -> Text:
     if value is None:
         return Text("-")
+    if key == "last_contact":
+        try:
+            value = datetime.fromtimestamp(float(value), tz=timezone.utc).astimezone().strftime(
+                "%Y-%m-%d %H:%M:%S %Z"
+            )
+        except (TypeError, ValueError, OverflowError):
+            pass
     if isinstance(value, bool):
         return Text("true" if value else "false")
     if isinstance(value, (dict, list)):
@@ -40,7 +48,7 @@ def _table(data: Any) -> None:
                         cols.append(k)
             table = Table(*cols, show_lines=False)
             for row in data:
-                table.add_row(*[_cell(row.get(c)) for c in cols])
+                table.add_row(*[_cell(row.get(c), c) for c in cols])
         else:
             table = Table("valor")
             for item in data:
@@ -49,7 +57,7 @@ def _table(data: Any) -> None:
     elif isinstance(data, dict):
         table = Table("Clave", "Valor", show_header=True)
         for key, value in data.items():
-            table.add_row(Text(str(key)), _cell(value))
+            table.add_row(Text(str(key)), _cell(value, str(key)))
         console.print(table)
     else:
         typer.echo(str(data))
